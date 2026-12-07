@@ -147,7 +147,6 @@ const fr = {
   pdf_unpriced: "{n} session(s) sans prix, non comprise(s) dans le total.",
   pdf_page: "Page {n} sur {total}",
   pdf_no_sessions: "Aucune session ce mois-ci.",
-  pdf_place_date: "Lieu, date",
   pdf_signature: "Signature",
   export_failed: "Impossible de créer le PDF.",
 };
@@ -297,7 +296,6 @@ const en: typeof fr = {
   pdf_unpriced: "{n} session(s) without a price, not included in the total.",
   pdf_page: "Page {n} of {total}",
   pdf_no_sessions: "No sessions this month.",
-  pdf_place_date: "Place, date",
   pdf_signature: "Signature",
   export_failed: "Could not create the PDF.",
 };
@@ -447,7 +445,6 @@ const de: typeof fr = {
   pdf_unpriced: "{n} Ladevorgang/-vorgänge ohne Preis, nicht in der Summe enthalten.",
   pdf_page: "Seite {n} von {total}",
   pdf_no_sessions: "Keine Ladevorgänge in diesem Monat.",
-  pdf_place_date: "Ort, Datum",
   pdf_signature: "Unterschrift",
   export_failed: "PDF konnte nicht erstellt werden.",
 };

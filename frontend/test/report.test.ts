@@ -158,7 +158,8 @@ describe("statementPdf", () => {
       const out = ascii(statementPdf(input({ kind })));
       expect(out).toContain("/SigFlags 1");
       expect(out).toContain("/FT /Sig");
-      for (const text of ["Ort, Datum", "Unterschrift"]) expect(out).toContain(hexOf(text));
+      expect(out).toContain(hexOf("Unterschrift"));
+      expect(out).not.toContain(hexOf("Ort, Datum"));
     }
   });
 
