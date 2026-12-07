@@ -27,6 +27,7 @@ from .const import (
     TARGET_SOURCES,
 )
 from .hub import parse_windows
+from .payment import clean_payee
 
 
 def _entity(*domains: str) -> selector.EntitySelector:
@@ -82,6 +83,9 @@ OPTIONS_SCHEMA = vol.Schema(
         vol.Optional("off_peak_windows"): str,
         vol.Optional("reimbursement_price"): _number("any", max_=10),
         vol.Optional("statement_name"): str,
+        vol.Optional("landlord_name"): str,
+        vol.Optional("landlord_iban"): str,
+        vol.Optional("landlord_bic"): str,
         vol.Optional("fuel_price_entity"): _entity("sensor", "input_number"),
         vol.Optional("fuel_price"): _number("any", max_=10),
         vol.Optional("overview_style", default="detailed"): selector.SelectSelector(
@@ -133,10 +137,11 @@ class TariffOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors = {}
         if user_input is not None:
-            if parse_windows(user_input.get("off_peak_windows", "")) is None:
+            data, errors = clean_payee(user_input)
+            if parse_windows(data.get("off_peak_windows", "")) is None:
                 errors["off_peak_windows"] = "invalid_windows"
-            else:
-                return self.async_create_entry(data=user_input)
+            if not errors:
+                return self.async_create_entry(data=data)
         phones = sorted(
             name
             for name in self.hass.services.async_services_for_domain("notify")

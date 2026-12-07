@@ -24,6 +24,9 @@
           "off_peak_windows": "Zeitfenster Nebenzeit",
           "reimbursement_price": "Erstattungspreis (pro kWh)",
           "statement_name": "Name auf den PDF-Abrechnungen",
+          "landlord_name": "Vermieter: Name (Empfänger)",
+          "landlord_iban": "Vermieter: IBAN",
+          "landlord_bic": "Vermieter: BIC (optional)",
           "overview_style": "Darstellung der Übersicht",
           "notify_service": "Zu benachrichtigendes Telefon",
           "notifications": "Benachrichtigungen",
@@ -35,6 +38,7 @@
           "off_peak_windows": "Zum Beispiel 22:00-06:00, mehrere durch Kommas getrennt. Wird ignoriert, wenn ein Binärsensor für die Nebenzeit gesetzt ist.",
           "reimbursement_price": "Optional. Pauschaler Preis für eine zweite Abrechnung, z. B. was der Arbeitgeber erstattet. Die Statistik zeigt den Betrag je Monat und exportiert ihn als PDF; die erfassten Kosten bleiben unverändert.",
           "statement_name": "Optional. Dein Name, erscheint auf den PDFs für Arbeitgeber und Vermieter.",
+          "landlord_iban": "Optional. Damit bekommt jeder Monat in der Statistik einen Button „Überweisen“ mit einem Überweisungs-QR-Code (GiroCode) für die Kosten, den Banking-Apps lesen; das PDF für den Vermieter trägt ihn klein mit.",
           "notify_service": "Die Home-Assistant-App auf diesem Telefon erhält Benachrichtigungen beim Einstecken, Ladebeginn, Erreichen des Ziels und Ausstecken (mit Zusammenfassung). Leer: keine Benachrichtigung; die Ereignisse charge_board_* werden trotzdem ausgelöst.",
           "fuel_price_entity": "Zum Beispiel eine Tankstelle aus einer Spritpreis-Integration. Hat Vorrang vor dem festen Preis.",
           "day_type_entity": "Optional. Entität, deren Zustand der Tagestyp des Vertrags ist (Tempo: der Sensor der aktuellen Farbe). Teilt die Kosten in der Statistik nach Tarifstufen auf."
@@ -42,7 +46,10 @@
       }
     },
     "error": {
-      "invalid_windows": "Format HH:MM-HH:MM, mehrere durch Kommas getrennt (z. B. 22:00-06:00, 12:00-14:00)."
+      "invalid_windows": "Format HH:MM-HH:MM, mehrere durch Kommas getrennt (z. B. 22:00-06:00, 12:00-14:00).",
+      "invalid_iban": "Keine gültige IBAN.",
+      "invalid_bic": "Kein gültiger BIC (8 oder 11 Zeichen).",
+      "payee_name_required": "Bitte den Namen des Empfängers zur IBAN angeben."
     }
   },
   "config_subentries": {

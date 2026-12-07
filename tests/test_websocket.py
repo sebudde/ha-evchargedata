@@ -232,6 +232,7 @@ async def test_stats_without_a_reimbursement_price(env):
     res = (await ws.receive_json())["result"]
     assert res["reimbursement_price"] is None
     assert res["statement_name"] is None
+    assert res["payee"] is None
     assert res["rows"][9]["reimbursement"] is None
 
 
@@ -239,7 +240,14 @@ async def test_stats_reimbursement_at_the_flat_price(hass, env):
     _hub, _cid, vid, ws = env
     entry = hass.config_entries.async_entries("charge_board")[0]
     hass.config_entries.async_update_entry(
-        entry, options={**entry.options, "reimbursement_price": 0.34, "statement_name": "Seb"}
+        entry,
+        options={
+            **entry.options,
+            "reimbursement_price": 0.34,
+            "statement_name": "Seb",
+            "landlord_name": "Max Vermieter",
+            "landlord_iban": "DE89370400440532013000",
+        },
     )
     await hass.async_block_till_done()  # the update listener reloads the entry
     hub = entry.runtime_data
@@ -248,6 +256,11 @@ async def test_stats_reimbursement_at_the_flat_price(hass, env):
     res = (await ws.receive_json())["result"]
     assert res["reimbursement_price"] == 0.34
     assert res["statement_name"] == "Seb"
+    assert res["payee"] == {
+        "name": "Max Vermieter",
+        "iban": "DE89370400440532013000",
+        "bic": None,
+    }
     october = res["rows"][9]
     assert october["reimbursement"] == pytest.approx(3.4)
     assert october["cost"] == pytest.approx(3.1)  # the real cost stays as it is

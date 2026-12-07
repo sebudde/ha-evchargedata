@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../src/api";
 import { encode } from "../src/pdf";
-import { statement, statementFileName, statementPdf, type StatementInput } from "../src/report";
+import { paymentReference, statement, statementFileName, statementPdf, type StatementInput } from "../src/report";
 
 const NOV_3 = Date.UTC(2026, 10, 3, 21, 0) / 1000; // 22:00 in Berlin
 
@@ -144,6 +144,33 @@ describe("statementPdf", () => {
     expect(out).not.toContain(hexOf("0,3100"));
     expect(out).not.toContain(hexOf("Home Assistant"));
     expect(ascii(statementPdf(input()))).not.toContain(hexOf("Home Assistant"));
+  });
+
+  // Black boxes (the QR modules) as [x, y from the bottom, width, height].
+  const qrBoxes = (out: string) =>
+    [...out.matchAll(/\n0 g ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re f/g)].map((m) => m.slice(1, 5).map(Number));
+
+  it("puts only a small payment QR code in the bottom right corner of the landlord statement", () => {
+    const payee = { name: "Max Vermieter", iban: "DE89370400440532013000", bic: null };
+    const out = ascii(statementPdf(input({ kind: "cost", price: null, payee })));
+    const boxes = qrBoxes(out);
+    expect(boxes.length).toBeGreaterThan(0);
+    expect(Math.min(...boxes.map(([x]) => x))).toBeGreaterThan(595 - 50 - 43); // right edge
+    expect(Math.max(...boxes.map(([, y, , h]) => y + h))).toBeLessThan(100); // above the footer
+    for (const text of ["Überweisung", "GiroCode", "Max Vermieter", "DE89 3704 0044 0532 0130 00"]) {
+      expect(out).not.toContain(hexOf(text));
+    }
+  });
+
+  it("has no payment QR code without bank details, on the employer statement or for other currencies", () => {
+    const payee = { name: "Max Vermieter", iban: "DE89370400440532013000", bic: null };
+    expect(qrBoxes(ascii(statementPdf(input({ kind: "cost", price: null }))))).toHaveLength(0);
+    expect(qrBoxes(ascii(statementPdf(input({ payee }))))).toHaveLength(0);
+    expect(qrBoxes(ascii(statementPdf(input({ kind: "cost", price: null, payee, currency: "CHF" }))))).toHaveLength(0);
+  });
+
+  it("names the transfer after the month", () => {
+    expect(paymentReference("de", "2026-11", "de-DE")).toBe("Ladestrom November 2026");
   });
 
   it("continues the table on further pages", () => {

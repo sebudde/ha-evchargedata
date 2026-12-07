@@ -1,6 +1,7 @@
 // Monthly statement as a PDF: the reimbursement at a flat price per kWh (e.g. for an employer)
 // or the recorded cost (e.g. for a landlord), one line per charging session.
 import type { Session } from "./api";
+import { epcMatrix, epcPayload, type Payee } from "./epc";
 import { DASH, formatCost, formatTime } from "./format";
 import { t, type Key, type Lang } from "./i18n";
 import { PdfDoc, fit, textWidth } from "./pdf";
@@ -15,6 +16,7 @@ export interface StatementInput {
   plates?: Record<string, string | null | undefined>; // vehicle id -> license plate
   vehicleId?: string | null; // the vehicle shown (its plate goes on the employer statement)
   holder?: string | null; // name shown on both statements
+  payee?: Payee | null; // landlord's bank details: payment QR code on the cost statement
   price: number | null; // reimbursement per kWh (kind "reimbursement")
   currency: string;
   lang: Lang;
@@ -83,6 +85,16 @@ export function statement(kind: StatementKind, sessions: Session[], price: numbe
     unpriced: lines.length - priced.length,
     estimated: lines.some((l) => l.estimated),
   };
+}
+
+/** Reference of the transfer for a month: "Ladestrom November 2026". */
+export function paymentReference(lang: Lang, month: string, locale: string): string {
+  const name = new Date(`${month}-15T12:00:00Z`).toLocaleString(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return t(lang, "pdf_payment_reference", { month: name });
 }
 
 const TITLES: Record<StatementKind, Key> = {
@@ -226,12 +238,14 @@ export function statementPdf(input: StatementInput): Uint8Array {
   doc.line(MARGIN, y, MARGIN + contentWidth, y, 0.8, 0.2);
   const col = (label: Key) => placed.find((c) => c.label === label)!;
   const ty = y + 13;
-  const total = tr("pdf_total");
-  doc.text(MARGIN + 4, ty, total, { font: "bold", size: SIZE + 0.5 });
-  const countX = MARGIN + 4 + textWidth(total, "bold", SIZE + 0.5) + 8;
+  const totalLabel = tr("pdf_total");
+  doc.text(MARGIN + 4, ty, totalLabel, { font: "bold", size: SIZE + 0.5 });
+  const countX = MARGIN + 4 + textWidth(totalLabel, "bold", SIZE + 0.5) + 8;
   doc.text(countX, ty, `(${tr("sessions_n", { n: String(data.lines.length) })})`, { size: SIZE, gray: 0.3 });
   doc.text(cellX(col("col_kwh")), ty, kwhText(data.kwh), { font: "bold", size: SIZE + 0.5, align: "right" });
-  doc.text(cellX(col("col_amount")), ty, money(data.amount), { font: "bold", size: SIZE + 0.5, align: "right" });
+  // Rounded to the cent once, so the total and the payment QR code show the same amount.
+  const total = data.amount == null ? null : Math.round(data.amount * 100) / 100;
+  doc.text(cellX(col("col_amount")), ty, money(total), { font: "bold", size: SIZE + 0.5, align: "right" });
   y += ROW + 22;
 
   const notes: string[] = [tr(kind === "reimbursement" ? "pdf_note_reimbursement" : "pdf_note_cost")];
@@ -245,10 +259,21 @@ export function statementPdf(input: StatementInput): Uint8Array {
   }
 
   // Signature: on the right an empty signature field (signable in a PDF reader such as Adobe
-  // Acrobat Reader) over the signature line.
+  // Acrobat Reader) over the signature line. On the landlord statement with bank details, a small
+  // payment QR code for the total in the bottom right corner, above the footer (SEPA: euros only);
+  // the transfer itself is made from the panel, so the statement only carries it discreetly.
   const SIGN_H = 46;
   const SIGN_W = 220;
-  if (y + 30 + SIGN_H + 14 > doc.height - BOTTOM) {
+  const QR_SIZE = 42;
+  const qrTop = doc.height - 54 - QR_SIZE;
+  const payee = input.payee;
+  const qr =
+    kind === "cost" && payee?.iban && currency === "EUR" && total != null && total >= 0.01
+      ? epcMatrix(epcPayload(payee, total, paymentReference(lang, month, locale)))
+      : null;
+  // The signature and the QR code share the last page; keep clear of the code's quiet zone.
+  const limit = qr ? qrTop - 12 : doc.height - BOTTOM;
+  if (y + 30 + SIGN_H + 14 > limit) {
     doc.addPage();
     y = 60;
   }
@@ -258,6 +283,23 @@ export function statementPdf(input: StatementInput): Uint8Array {
   y += SIGN_H;
   doc.line(signX, y, signX + SIGN_W, y, 0.5, 0.3);
   doc.text(signX, y + 11, tr("pdf_signature"), { size: 8.5, gray: 0.35 });
+  if (qr) {
+    const left = MARGIN + contentWidth - QR_SIZE;
+    const m = QR_SIZE / qr.length;
+    qr.forEach((row, r) => {
+      // One box per run of dark modules; a hair of overlap so no seams show between them.
+      for (let c = 0; c < row.length; ) {
+        if (!row[c]) {
+          c++;
+          continue;
+        }
+        let end = c;
+        while (end < row.length && row[end]) end++;
+        doc.box(left + c * m, qrTop + r * m, (end - c) * m + 0.02, m + 0.02, 0);
+        c = end;
+      }
+    });
+  }
 
   // Footer on every page.
   const pages = doc.pageCount;

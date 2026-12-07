@@ -24,6 +24,9 @@
           "off_peak_windows": "Plages heures creuses",
           "reimbursement_price": "Prix de remboursement (par kWh)",
           "statement_name": "Nom sur les relevés PDF",
+          "landlord_name": "Propriétaire : nom du bénéficiaire",
+          "landlord_iban": "Propriétaire : IBAN",
+          "landlord_bic": "Propriétaire : BIC (facultatif)",
           "overview_style": "Style de l'aperçu",
           "notify_service": "Téléphone à notifier",
           "notifications": "Notifications actives",
@@ -35,6 +38,7 @@
           "off_peak_windows": "Par exemple 22:00-06:00, plusieurs séparées par des virgules. Ignorées si un capteur binaire heures creuses est choisi.",
           "reimbursement_price": "Facultatif. Prix forfaitaire pour un second relevé, par ex. ce que rembourse l'employeur. Les statistiques affichent le montant par mois et l'exportent en PDF ; le coût enregistré ne change pas.",
           "statement_name": "Facultatif. Votre nom, affiché sur les PDF employeur et propriétaire.",
+          "landlord_iban": "Facultatif. Chaque mois des statistiques a alors un bouton Virement avec un QR code de virement (EPC) pour son coût, lu par les applications bancaires ; le PDF propriétaire en porte une petite copie.",
           "notify_service": "L'application Home Assistant de ce téléphone reçoit le branchement, le démarrage, l'objectif atteint et le débranchement (avec le résumé de la session). Vide : aucune notification ; les événements charge_board_* sont émis quand même.",
           "fuel_price_entity": "Par exemple une station de l'intégration Prix Carburant. Prioritaire sur le prix fixe.",
           "day_type_entity": "Facultatif. Entité dont l'état est le type de jour du contrat (Tempo : sensor.rte_tempo_couleur_actuelle). Découpe les coûts par tranche dans les statistiques."
@@ -42,7 +46,10 @@
       }
     },
     "error": {
-      "invalid_windows": "Format HH:MM-HH:MM, plusieurs séparées par des virgules (ex. 22:00-06:00, 12:00-14:00)."
+      "invalid_windows": "Format HH:MM-HH:MM, plusieurs séparées par des virgules (ex. 22:00-06:00, 12:00-14:00).",
+      "invalid_iban": "IBAN invalide.",
+      "invalid_bic": "BIC invalide (8 ou 11 caractères).",
+      "payee_name_required": "Indiquez le nom du bénéficiaire de l'IBAN."
     }
   },
   "config_subentries": {

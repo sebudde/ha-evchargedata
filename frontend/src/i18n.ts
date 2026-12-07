@@ -148,6 +148,15 @@ const fr = {
   pdf_page: "Page {n} sur {total}",
   pdf_no_sessions: "Aucune session ce mois-ci.",
   pdf_signature: "Signature",
+  pdf_payment: "Virement",
+  pdf_payment_reference: "Recharge {month}",
+  pdf_payee: "Bénéficiaire",
+  pdf_iban: "IBAN",
+  pdf_bic: "BIC",
+  pdf_reference: "Référence",
+  pdf_qr_hint: "Scanner avec l'application bancaire (QR code de virement EPC).",
+  pdf_qr_caption: "QR code de virement (EPC)",
+  transfer: "Virement",
   export_failed: "Impossible de créer le PDF.",
 };
 
@@ -297,6 +306,15 @@ const en: typeof fr = {
   pdf_page: "Page {n} of {total}",
   pdf_no_sessions: "No sessions this month.",
   pdf_signature: "Signature",
+  pdf_payment: "Bank transfer",
+  pdf_payment_reference: "EV charging {month}",
+  pdf_payee: "Payee",
+  pdf_iban: "IBAN",
+  pdf_bic: "BIC",
+  pdf_reference: "Reference",
+  pdf_qr_hint: "Scan with your banking app (EPC payment QR code).",
+  pdf_qr_caption: "Payment QR code (EPC)",
+  transfer: "Transfer",
   export_failed: "Could not create the PDF.",
 };
 
@@ -446,6 +464,15 @@ const de: typeof fr = {
   pdf_page: "Seite {n} von {total}",
   pdf_no_sessions: "Keine Ladevorgänge in diesem Monat.",
   pdf_signature: "Unterschrift",
+  pdf_payment: "Überweisung",
+  pdf_payment_reference: "Ladestrom {month}",
+  pdf_payee: "Empfänger",
+  pdf_iban: "IBAN",
+  pdf_bic: "BIC",
+  pdf_reference: "Verwendungszweck",
+  pdf_qr_hint: "Mit der Banking-App scannen (GiroCode).",
+  pdf_qr_caption: "GiroCode zur Überweisung",
+  transfer: "Überweisen",
   export_failed: "PDF konnte nicht erstellt werden.",
 };
 

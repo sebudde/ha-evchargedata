@@ -16,6 +16,7 @@ from .const import DOMAIN, SIGNAL_LIVE, SIGNAL_UPDATED
 from .estimate import estimate_end
 from .hub import Hub
 from .model import Session
+from .payment import payee
 from .stats import (
     MIN_KM_FOR_CONSUMPTION,
     add_reimbursement,
@@ -298,6 +299,7 @@ async def stats(hub: Hub, msg: dict) -> dict:
         "rolling": rolling,
         "reimbursement_price": price,
         "statement_name": hub.options.get("statement_name"),
+        "payee": payee(hub.options),
     }
 
 

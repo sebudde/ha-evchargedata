@@ -24,6 +24,9 @@
           "off_peak_windows": "Off-peak windows",
           "reimbursement_price": "Reimbursement price (per kWh)",
           "statement_name": "Name on the PDF statements",
+          "landlord_name": "Landlord: payee name",
+          "landlord_iban": "Landlord: IBAN",
+          "landlord_bic": "Landlord: BIC (optional)",
           "overview_style": "Overview style",
           "notify_service": "Phone to notify",
           "notifications": "Notifications",
@@ -35,6 +38,7 @@
           "off_peak_windows": "For example 22:00-06:00, several separated by commas. Ignored when an off-peak binary sensor is set.",
           "reimbursement_price": "Optional. Flat price for a second statement, e.g. what your employer reimburses. The Statistics show the amount per month and export it as a PDF; the recorded cost stays as it is.",
           "statement_name": "Optional. Your name, shown on the employer and landlord PDFs.",
+          "landlord_iban": "Optional. With it, each month of the Statistics gets a Transfer button with a payment QR code (EPC / GiroCode) for its cost that banking apps read; the landlord PDF carries a small copy.",
           "notify_service": "The Home Assistant app on this phone receives plug-in, start, target reached and unplug (with the session summary) notifications. Empty: no notification; the charge_board_* events are fired anyway.",
           "fuel_price_entity": "For example a station of the Prix Carburant integration. Takes precedence over the fixed price.",
           "day_type_entity": "Optional. Entity whose state is the contract's day type (Tempo: the current colour sensor). Splits costs by band in the statistics."
@@ -42,7 +46,10 @@
       }
     },
     "error": {
-      "invalid_windows": "Use HH:MM-HH:MM, several separated by commas (e.g. 22:00-06:00, 12:00-14:00)."
+      "invalid_windows": "Use HH:MM-HH:MM, several separated by commas (e.g. 22:00-06:00, 12:00-14:00).",
+      "invalid_iban": "Not a valid IBAN.",
+      "invalid_bic": "Not a valid BIC (8 or 11 characters).",
+      "payee_name_required": "Enter the payee's name for the IBAN."
     }
   },
   "config_subentries": {

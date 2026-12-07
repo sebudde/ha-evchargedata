@@ -4,7 +4,8 @@ import { bandColor, bandLabel, bandOrder } from "./bands";
 import { barsFor } from "./chart";
 import { DASH, formatCost, formatDelta, formatEnergy, formatPercent, monthOf } from "./format";
 import { errorKey, langOf, localeOf, t, type Key } from "./i18n";
-import { statementFileName, statementPdf, type StatementKind } from "./report";
+import { epcMatrix, epcPayload, formatIban, qrPath } from "./epc";
+import { paymentReference, statementFileName, statementPdf, type StatementKind } from "./report";
 import { cardStyles } from "./styles";
 
 const BAR_HEIGHT = 110;
@@ -21,6 +22,7 @@ export class ChargeBoardStats extends LitElement {
     _year: { state: true },
     _exporting: { state: true },
     _exportFailed: { state: true },
+    _transfer: { state: true },
   };
 
   hass!: HomeAssistant;
@@ -33,9 +35,11 @@ export class ChargeBoardStats extends LitElement {
   private _req = 0;
   private _exporting?: string; // "YYYY-MM|kind" while its PDF is being made
   private _exportFailed = false;
+  private _transfer?: { month: string; amount: number }; // month shown in the transfer dialog
 
   protected updated(changed: PropertyValues) {
     if (["version", "_vehicle", "_year"].some((k) => changed.has(k)) && this.hass) this._fetch();
+    if (changed.has("_transfer") && this._transfer) this.renderRoot.querySelector("dialog")?.showModal();
   }
 
   private async _fetch() {
@@ -87,6 +91,7 @@ export class ChargeBoardStats extends LitElement {
       ${this._error ? html`<p class="error">${this._t(this._error)}</p>` : nothing} ${this._rolling()} ${this._head()} ${this._bars()}
       ${this._table()}
       <div class="note">${this._t("km_note")}<br />${this._t("stats_settings_note")}</div>
+      ${this._transferDialog()}
     `;
   }
 
@@ -189,7 +194,11 @@ export class ChargeBoardStats extends LitElement {
       <td class=${r.savings != null && r.savings > 0 ? "good" : ""}>
         ${r.savings == null ? DASH : formatCost(-r.savings, currency, locale)}
       </td>
-      <td>${r.month && r.sessions ? html`<span class="export">${this._exportButtons(r.month, price != null)}</span>` : nothing}</td>
+      <td>
+        ${r.month && r.sessions
+          ? html`<span class="export">${this._exportButtons(r.month, price != null)}${this._transferButton(r)}</span>`
+          : nothing}
+      </td>
     </tr>`;
     const cols: Key[] = [
       "col_month",
@@ -235,6 +244,53 @@ export class ChargeBoardStats extends LitElement {
     );
   }
 
+  /** With the landlord's bank details: opens the month's payment QR code, for its cost (EUR). */
+  private _transferButton(r: StatsRow) {
+    const amount = r.cost == null ? null : Math.round(r.cost * 100) / 100;
+    if (!this._stats!.payee?.iban || this._stats!.currency !== "EUR" || amount == null || amount < 0.01) return nothing;
+    return html`<button class="chip" @click=${() => (this._transfer = { month: r.month!, amount })}>
+      ${this._t("transfer")}
+    </button>`;
+  }
+
+  /** The transfer to the landlord: payment QR code (EPC / GiroCode) to scan, and its details. */
+  private _transferDialog() {
+    const payee = this._stats?.payee;
+    if (!this._transfer || !payee) return nothing;
+    const { month, amount } = this._transfer;
+    const locale = localeOf(this.hass);
+    const reference = paymentReference(langOf(this.hass), month, locale);
+    const matrix = epcMatrix(epcPayload(payee, amount, reference));
+    const q = 4; // quiet zone, in modules
+    const size = matrix.length + 2 * q;
+    const rows: [Key, string][] = [
+      ["pdf_payee", payee.name],
+      ["pdf_iban", formatIban(payee.iban)],
+      ...(payee.bic ? [["pdf_bic", payee.bic] as [Key, string]] : []),
+      ["col_amount", formatCost(amount, this._stats!.currency, locale)],
+      ["pdf_reference", reference],
+    ];
+    return html`<dialog
+      @close=${() => (this._transfer = undefined)}
+      @click=${(e: Event) => e.target === e.currentTarget && (e.currentTarget as HTMLDialogElement).close()}
+    >
+      <div class="transfer">
+        <div class="transfer-head">
+          <b>${this._t("pdf_payment")} · ${this._monthName(month)}</b>
+          <button aria-label=${this._t("close")} @click=${() => this.renderRoot.querySelector("dialog")?.close()}>×</button>
+        </div>
+        <svg class="qr" viewBox="0 0 ${size} ${size}" role="img" aria-label=${this._t("pdf_qr_caption")}>
+          <rect width=${size} height=${size} fill="#fff"></rect>
+          <path transform="translate(${q} ${q})" d=${qrPath(matrix)} fill="#000"></path>
+        </svg>
+        <table class="details">
+          ${rows.map(([label, value]) => html`<tr><td>${this._t(label)}</td><td>${value}</td></tr>`)}
+        </table>
+        <div class="note">${this._t("pdf_qr_hint")}</div>
+      </div>
+    </dialog>`;
+  }
+
   /** Builds the month's statement from its sessions (same filters as the row) and downloads it. */
   private async _export(month: string, kind: StatementKind) {
     if (this._exporting !== undefined) return;
@@ -252,6 +308,7 @@ export class ChargeBoardStats extends LitElement {
         vehicleId: vid ?? null,
         plates: Object.fromEntries(vehicles.map((v) => [v.id, v.plate])),
         holder: this._stats!.statement_name,
+        payee: this._stats!.payee ?? null,
         price: this._stats!.reimbursement_price,
         currency: this._stats!.currency,
         lang,
@@ -315,6 +372,48 @@ export class ChargeBoardStats extends LitElement {
       }
       button.chip[aria-busy="true"] {
         cursor: progress;
+      }
+      dialog {
+        border: none;
+        border-radius: 12px;
+        padding: 0;
+        width: min(380px, calc(100vw - 32px));
+        background: var(--card-background-color, #fff);
+        color: var(--primary-text-color);
+      }
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.5);
+      }
+      .transfer {
+        padding: 16px;
+      }
+      .transfer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .transfer-head button {
+        all: unset;
+        cursor: pointer;
+        font-size: 24px;
+        line-height: 1;
+        padding: 0 4px;
+      }
+      .qr {
+        display: block;
+        width: 240px;
+        height: 240px;
+        margin: 16px auto;
+      }
+      .details td {
+        padding: 2px 8px 2px 0;
+        text-align: left;
+        vertical-align: top;
+      }
+      .details td:first-child {
+        color: var(--secondary-text-color);
+        white-space: nowrap;
       }
     `,
   ];

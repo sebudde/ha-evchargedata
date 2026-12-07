@@ -25,6 +25,7 @@ Everything is done in the UI. The integration is a single entry; chargers and ve
 - *Day type* (optional): an entity whose state is the contract's day type, e.g. the Tempo colour (`sensor.rte_tempo_couleur_actuelle`). Each session then records its energy and cost per **tariff band** (day type × off-peak/peak): 1 band on a Base contract, 2 with off-peak/peak, 6 with Tempo. The price still comes from the price sensor or the fixed prices; a band is never guessed from a price.
 - *Reimbursement price (per kWh)* (optional): a flat price for a second statement, e.g. what an employer reimburses for charging a company car at home. It never changes the recorded cost.
 - *Name on the PDF statements* (optional): your name, printed on both PDF statements.
+- *Landlord: payee name, IBAN, BIC* (optional, BIC may stay empty): each month of the Statistics then gets a **Transfer** button with an EPC payment QR code (GiroCode) for its cost, which banking apps read; the landlord PDF carries a small copy of it (euros only).
 - *Overview style*: Detailed or Compact.
 
 **Add charger**
@@ -162,6 +163,7 @@ Tout se fait dans l'interface. L'intégration est une entrée unique ; chargeurs
 - *Type de jour* (facultatif) : une entité dont l'état est le type de jour du contrat, par exemple la couleur Tempo (`sensor.rte_tempo_couleur_actuelle`). Chaque session enregistre alors son énergie et son coût par **tranche** (type de jour × HC/HP) : 1 tranche en Base, 2 en HP/HC, 6 en Tempo. Le prix vient toujours du capteur de prix ou des prix fixes ; une tranche n'est jamais déduite d'un prix.
 - *Prix de remboursement (par kWh)* (facultatif) : un prix forfaitaire pour un second relevé, par exemple ce que rembourse un employeur pour la recharge d'une voiture de fonction à domicile. Il ne change jamais le coût enregistré.
 - *Nom sur les relevés PDF* (facultatif) : votre nom, imprimé sur les deux relevés PDF.
+- *Propriétaire : nom du bénéficiaire, IBAN, BIC* (facultatif, le BIC peut rester vide) : chaque mois des statistiques a alors un bouton **Virement** avec un QR code de virement EPC pour son coût, lu par les applications bancaires ; le PDF propriétaire en porte une petite copie (en euros seulement).
 - *Overview style* : Detailed (détaillée) ou Compact (compacte).
 
 **Ajouter un chargeur**

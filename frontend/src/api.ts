@@ -158,6 +158,7 @@ export interface Stats {
   rolling: { current: StatsRow; previous: StatsRow }; // last 30 days and the 30 before
   reimbursement_price: number | null; // per kWh, e.g. what an employer reimburses
   statement_name: string | null; // name shown on the PDF statements
+  payee?: { name: string; iban: string; bic: string | null } | null; // landlord's bank details
 }
 
 export interface ConfigItem {

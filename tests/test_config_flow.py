@@ -202,3 +202,32 @@ async def test_options_store_a_statement_name(hass):
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["statement_name"] == "Seb"
+
+
+async def test_options_store_the_landlord_bank_details_tidied(hass):
+    entry = MockConfigEntry(domain="charge_board")
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"landlord_name": "Max Vermieter", "landlord_iban": "de89 3704 0044 0532 0130 00"},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["landlord_iban"] == "DE89370400440532013000"
+    assert "landlord_bic" not in entry.options
+
+
+async def test_options_reject_an_invalid_iban(hass):
+    entry = MockConfigEntry(domain="charge_board")
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"landlord_iban": "DE00 1234 5678"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {
+        "landlord_iban": "invalid_iban",
+        "landlord_name": "payee_name_required",
+    }
