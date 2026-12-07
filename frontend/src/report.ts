@@ -244,6 +244,23 @@ export function statementPdf(input: StatementInput): Uint8Array {
     }
   }
 
+  // Signature: place and date on the left, on the right an empty signature field (signable in a PDF
+  // reader such as Adobe Acrobat Reader) over the signature line.
+  const SIGN_H = 46;
+  const SIGN_W = 220;
+  if (y + 30 + SIGN_H + 14 > doc.height - BOTTOM) {
+    doc.addPage();
+    y = 60;
+  }
+  y += 30;
+  const signX = MARGIN + contentWidth - SIGN_W;
+  doc.signatureField(signX, y, SIGN_W, SIGN_H, tr("pdf_signature"));
+  y += SIGN_H;
+  doc.line(MARGIN, y, MARGIN + 180, y, 0.5, 0.3);
+  doc.line(signX, y, signX + SIGN_W, y, 0.5, 0.3);
+  doc.text(MARGIN, y + 11, tr("pdf_place_date"), { size: 8.5, gray: 0.35 });
+  doc.text(signX, y + 11, tr("pdf_signature"), { size: 8.5, gray: 0.35 });
+
   // Footer on every page.
   const pages = doc.pageCount;
   for (let p = 0; p < pages; p++) {

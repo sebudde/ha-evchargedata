@@ -152,4 +152,21 @@ describe("statementPdf", () => {
     expect(out).toContain("/Count 2");
     expect(out).toContain(hexOf("Seite 2 von 2"));
   });
+
+  it("ends both statements with an empty signature field", () => {
+    for (const kind of ["reimbursement", "cost"] as const) {
+      const out = ascii(statementPdf(input({ kind })));
+      expect(out).toContain("/SigFlags 1");
+      expect(out).toContain("/FT /Sig");
+      for (const text of ["Ort, Datum", "Unterschrift"]) expect(out).toContain(hexOf(text));
+    }
+  });
+
+  it("puts the signature field on the last page of a long statement", () => {
+    const sessions = Array.from({ length: 60 }, (_, i) => sess(`s${i}`, NOV_3 - 86400 + i * 36000, 5, 1));
+    const out = ascii(statementPdf(input({ sessions })));
+    const pages = Number(out.match(/\/Count (\d+)/)![1]);
+    expect(pages).toBeGreaterThan(1);
+    expect(out).toMatch(new RegExp(`/FT /Sig [^\\n]*/P ${6 + 2 * (pages - 1)} 0 R`));
+  });
 });

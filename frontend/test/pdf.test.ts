@@ -50,4 +50,25 @@ describe("pdf", () => {
     const m = out.match(/<< \/Length (\d+) >>\nstream\n([\s\S]*?)\nendstream/)!;
     expect(m[2].length).toBe(Number(m[1]));
   });
+
+  it("adds an empty signature field to the page it is on", () => {
+    const doc = new PdfDoc();
+    doc.addPage();
+    doc.addPage();
+    doc.signatureField(300, 700, 220, 46, "Unterschrift");
+    const out = ascii(doc.output());
+    // 5 fixed objects, 2 x (page + contents), then the field as object 10.
+    expect(out).toContain("/AcroForm << /Fields [10 0 R] /SigFlags 1 >>");
+    expect(out).toMatch(/8 0 obj\n<< \/Type \/Page [^\n]*\/Annots \[10 0 R\]/);
+    expect(out).not.toMatch(/6 0 obj\n<< \/Type \/Page [^\n]*\/Annots/);
+    expect(out).toMatch(/10 0 obj\n<< \/Type \/Annot \/Subtype \/Widget \/FT \/Sig [^\n]*\/Rect \[300 95.89 520 141.89\] \/P 8 0 R >>/);
+    const startxref = Number(out.match(/startxref\n(\d+)/)![1]);
+    const offsets = [...out.slice(startxref).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
+    expect(offsets).toHaveLength(10);
+    offsets.forEach((o, i) => expect(out.slice(o).startsWith(`${i + 1} 0 obj`)).toBe(true));
+  });
+
+  it("has no form without a signature field", () => {
+    expect(ascii(new PdfDoc().output())).not.toContain("/AcroForm");
+  });
 });

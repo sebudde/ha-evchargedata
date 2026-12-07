@@ -94,6 +94,7 @@ export class PdfDoc {
   readonly width = 595.28;
   readonly height = 841.89;
   private pages: string[][] = [];
+  private fields: { page: number; name: string; rect: [number, number, number, number] }[] = [];
 
   constructor(private title = "") {}
 
@@ -130,26 +131,50 @@ export class PdfDoc {
     this.ops(page).push(`${num(gray)} g ${num(x)} ${num(this.height - y - h)} ${num(w)} ${num(h)} re f`);
   }
 
+  /**
+   * Empty signature field (AcroForm /Sig) that a PDF reader such as Adobe Acrobat Reader can sign;
+   * x, y is its top left corner. Draws nothing itself: put a line or a label under it.
+   */
+  signatureField(x: number, y: number, w: number, h: number, name = "Signature", page?: number) {
+    if (!this.pages.length) this.addPage();
+    const p = page ?? this.pages.length - 1;
+    const bottom = this.height - y - h;
+    this.fields.push({ page: p, name, rect: [x, bottom, x + w, bottom + h] });
+  }
+
   /** The PDF file. */
   output(): Uint8Array {
     if (!this.pages.length) this.addPage();
     const objects: string[] = [];
     const add = (body: string) => objects.push(body);
     const n = this.pages.length;
-    // Fixed numbers: 1 catalog, 2 page tree, 3 and 4 fonts, 5 info; then a page and its contents.
+    // Fixed numbers: 1 catalog, 2 page tree, 3 and 4 fonts, 5 info; then a page and its contents;
+    // then the signature fields (each one field and its widget in one object).
     const kids = Array.from({ length: n }, (_, i) => `${6 + 2 * i} 0 R`).join(" ");
-    add("<< /Type /Catalog /Pages 2 0 R >>");
+    const fieldRef = (i: number) => `${6 + 2 * n + i} 0 R`;
+    const acroForm = this.fields.length
+      ? ` /AcroForm << /Fields [${this.fields.map((_, i) => fieldRef(i)).join(" ")}] /SigFlags 1 >>`
+      : "";
+    add(`<< /Type /Catalog /Pages 2 0 R${acroForm} >>`);
     add(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
     add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
     add(`<< /Producer ${infoText("EVChargeData")} /Title ${infoText(this.title)} >>`);
     this.pages.forEach((ops, i) => {
       const content = ops.join("\n");
+      const annots = this.fields.flatMap((f, j) => (f.page === i ? [fieldRef(j)] : []));
       add(
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(this.width)} ${num(this.height)}] ` +
-          `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${7 + 2 * i} 0 R >>`,
+          `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${7 + 2 * i} 0 R` +
+          `${annots.length ? ` /Annots [${annots.join(" ")}]` : ""} >>`,
       );
       add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    });
+    this.fields.forEach((f) => {
+      add(
+        `<< /Type /Annot /Subtype /Widget /FT /Sig /T ${infoText(f.name)} /F 4 ` +
+          `/Rect [${f.rect.map(num).join(" ")}] /P ${6 + 2 * f.page} 0 R >>`,
+      );
     });
     // Every character is ASCII (text is written as hex), so string offsets are byte offsets.
     let out = "%PDF-1.4\n";
