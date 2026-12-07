@@ -12,6 +12,8 @@ MAX_CHARGER_W = 25_000
 CURVE_STEP_S = 300
 CURVE_WINDOW_MAX_S = CURVE_STEP_S + 2 * TICK_SECONDS
 DEFAULT_TARGET = 100
+# Below this battery level a vehicle reads "to plug in".
+DEFAULT_PLUG_THRESHOLD = 25
 # A charge is announced as started after this much continuous charging (not a plug-in burst).
 STARTED_MIN_S = 300
 TARGET_SOURCES = ["vehicle", "home"]
@@ -22,5 +24,7 @@ SUBENTRY_VEHICLE = "vehicle"
 SIGNAL_UPDATED = f"{DOMAIN}_updated"
 # Live data of one charger changed (after every sample); format with the charger id.
 SIGNAL_LIVE = f"{DOMAIN}_live_{{}}"
-NOTIFICATIONS = ["plugged", "started", "reached", "unplugged"]
+NOTIFICATIONS = ["plugged", "started", "reached", "not_charging", "unplugged"]
+# A plugged-in car that has not charged this long where a charge is expected is announced.
+NOT_CHARGING_S = 600
 EVENT_PREFIX = f"{DOMAIN}_"

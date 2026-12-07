@@ -118,14 +118,16 @@
             "target_fixed": "Festes Ladeziel",
             "target_source": "Wer stoppt beim Ziel",
             "odometer_entity": "Kilometerstand",
-            "fuel_l100": "Benzinverbrauch zum Vergleich"
+            "fuel_l100": "Benzinverbrauch zum Vergleich",
+            "plug_threshold": "Schwelle „Anstecken“"
           },
           "data_description": {
             "license_plate": "Optional. Erscheint auf dem PDF für den Arbeitgeber.",
             "soc_entity": "Sensor in %. Ohne ihn haben Ladevorgänge keinen Start- und Endstand.",
             "target_fixed": "Wird verwendet, wenn keine Entität für das Ladeziel gesetzt ist.",
             "target_source": "Fahrzeug: Das Auto stoppt selbst bei seinem Ziel. Zuhause: EVChargeData schaltet den Ladeschalter aus, wenn das Ziel erreicht ist.",
-            "fuel_l100": "Liter pro 100 km eines vergleichbaren Benziners, für den Vergleich in der Statistik."
+            "fuel_l100": "Liter pro 100 km eines vergleichbaren Benziners, für den Vergleich in der Statistik.",
+            "plug_threshold": "Unter diesem Akkustand wird das Auto als „anstecken“ markiert (Standard 25 %)."
           }
         },
         "reconfigure": {
@@ -139,14 +141,16 @@
             "target_fixed": "Festes Ladeziel",
             "target_source": "Wer stoppt beim Ziel",
             "odometer_entity": "Kilometerstand",
-            "fuel_l100": "Benzinverbrauch zum Vergleich"
+            "fuel_l100": "Benzinverbrauch zum Vergleich",
+            "plug_threshold": "Schwelle „Anstecken“"
           },
           "data_description": {
             "license_plate": "Optional. Erscheint auf dem PDF für den Arbeitgeber.",
             "soc_entity": "Sensor in %. Ohne ihn haben Ladevorgänge keinen Start- und Endstand.",
             "target_fixed": "Wird verwendet, wenn keine Entität für das Ladeziel gesetzt ist.",
             "target_source": "Fahrzeug: Das Auto stoppt selbst bei seinem Ziel. Zuhause: EVChargeData schaltet den Ladeschalter aus, wenn das Ziel erreicht ist.",
-            "fuel_l100": "Liter pro 100 km eines vergleichbaren Benziners, für den Vergleich in der Statistik."
+            "fuel_l100": "Liter pro 100 km eines vergleichbaren Benziners, für den Vergleich in der Statistik.",
+            "plug_threshold": "Unter diesem Akkustand wird das Auto als „anstecken“ markiert (Standard 25 %)."
           }
         }
       },
@@ -167,6 +171,7 @@
         "plugged": "Eingesteckt",
         "started": "Laden gestartet",
         "reached": "Ziel erreicht",
+        "not_charging": "Eingesteckt, lädt aber nicht",
         "unplugged": "Ausgesteckt (Zusammenfassung)"
       }
     },
@@ -192,6 +197,14 @@
       },
       "consumption_since_charge": {
         "name": "Verbrauch seit dem Laden"
+      },
+      "recharge_cost": {
+        "name": "Geschätzte Ladekosten"
+      }
+    },
+    "binary_sensor": {
+      "to_plug": {
+        "name": "Anstecken"
       }
     }
   },

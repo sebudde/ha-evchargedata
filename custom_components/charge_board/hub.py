@@ -22,18 +22,28 @@ from homeassistant.util import slugify
 
 from .const import (
     DEFAULT_GAP_HOURS,
+    DEFAULT_PLUG_THRESHOLD,
     DEFAULT_POWER_THRESHOLD_W,
     DOMAIN,
     EVENT_PREFIX,
+    NOT_CHARGING_S,
     NOTIFICATIONS,
     SIGNAL_LIVE,
+    SIGNAL_UPDATED,
     SUBENTRY_CHARGER,
     SUBENTRY_VEHICLE,
     TICK_SECONDS,
 )
 from .model import Session
-from .notifications import plugged_text, reached_text, started_text, summary_text
+from .notifications import (
+    not_charging_text,
+    plugged_text,
+    reached_text,
+    started_text,
+    summary_text,
+)
 from .panel import URL_PATH
+from .readiness import efficiency, estimate_recharge, needs_plug, tonight_price
 from .rebuild import apply_default_day, assign_day_types, enrich, merge_rebuilt
 from .store import SessionStore
 from .target import should_cut
@@ -94,6 +104,13 @@ class Hub:
         # EVChargeData turned the charger's switch off at a home objective (until unplug).
         self.cut: dict[str, bool] = {}
         self.reached: dict[str, bool] = {}  # target level announced for the open session
+        # Not-charging alert, per charger: start of the current idle stretch in the expected
+        # window (memory only), announced / a charge seen in the window (this plug period).
+        self.idle_since: dict[str, float | None] = {}
+        # Overview: 30-day consumption per vehicle -> (computed at, sessions count, value).
+        self.consumption_cache: dict[str, tuple[float, int, float | None]] = {}
+        self.not_charging: dict[str, bool] = {}
+        self.hc_charged: dict[str, bool] = {}
         o = self.options
         self.priced = bool(o.get("price_entity")) or any(
             o.get(k) is not None for k in ("off_peak_price", "peak_price")
@@ -118,6 +135,11 @@ class Hub:
             )
             self.cut[cid] = bool((saved or {}).get("cut"))
             self.reached[cid] = bool((saved or {}).get("reached"))
+            self.idle_since[cid] = None
+            self.not_charging[cid] = bool((saved or {}).get("not_charging"))
+            self.hc_charged[cid] = bool((saved or {}).get("hc_charged"))
+            # ponytail: flags of a plug period that ended while HA was down are kept, which
+            # can hide one alert; compare plug times if that ever matters.
         # Also drops the states of removed chargers.
         self.store.trackers_state = {cid: self._state_of(cid) for cid in self.trackers}
 
@@ -165,6 +187,9 @@ class Hub:
             if self._reached_now(cid):
                 announced = True
                 self._announce(cid, TrackerEvent("reached", sample.t))
+            if self._not_charging_now(cid, sample):
+                announced = True
+                self._announce(cid, TrackerEvent("not_charging", sample.t))
             async_dispatcher_send(self.hass, SIGNAL_LIVE.format(cid))
         if announced:
             # Written now, not within the save delay: a crash must not announce it twice.
@@ -177,6 +202,8 @@ class Hub:
             **self.trackers[charger_id].to_dict(),
             "cut": self.cut.get(charger_id, False),
             "reached": self.reached.get(charger_id, False),
+            "not_charging": self.not_charging.get(charger_id, False),
+            "hc_charged": self.hc_charged.get(charger_id, False),
         }
 
     @callback
@@ -203,6 +230,43 @@ class Hub:
         if soc < target:
             return False
         self.reached[charger_id] = True
+        return True
+
+    @callback
+    def _not_charging_now(self, charger_id: str, sample: Sample) -> bool:
+        """True once per plug period, after NOT_CHARGING_S without a charge where one is expected.
+
+        Expected: in the off-peak window, or at any time without an off-peak source. A charge
+        seen in the window ends the watch for this plug period (stops after that are normal:
+        full car, load shedding). An unknown power is no evidence: the stretch starts over.
+        """
+        if sample.plugged is None:
+            # Plug sensor blip: no evidence either way, the plug period goes on.
+            self.idle_since[charger_id] = None
+            return False
+        if not sample.plugged:
+            self.idle_since[charger_id] = None
+            self.not_charging[charger_id] = self.hc_charged[charger_id] = False
+            return False
+        if sample.off_peak is not True and self.has_off_peak_source:
+            self.idle_since[charger_id] = None
+            return False
+        threshold = self.trackers[charger_id].settings.power_threshold_w
+        if sample.power_w is not None and sample.power_w >= threshold:
+            self.hc_charged[charger_id] = True
+        if sample.power_w is None or self.hc_charged[charger_id]:
+            self.idle_since[charger_id] = None
+            return False
+        since = self.idle_since[charger_id]
+        if since is None:
+            self.idle_since[charger_id] = sample.t
+            return False
+        if self.not_charging[charger_id] or sample.t - since < NOT_CHARGING_S:
+            return False
+        target = self.target_for(self.vehicle_for(charger_id))
+        if sample.soc is not None and target is not None and sample.soc >= target:
+            return False
+        self.not_charging[charger_id] = True
         return True
 
     @callback
@@ -283,6 +347,18 @@ class Hub:
             data |= {"soc": soc, "target": self.target_for(vehicle_id)}
             currency = self.hass.config.currency
             text = lambda: reached_text(lang, name, soc, sess, currency)
+        elif event.kind == "not_charging":
+            since = self.idle_since[charger_id]
+            target = self.target_for(vehicle_id)
+            sess = self.trackers[charger_id].current
+            data |= {
+                "plugged_at": sess.plugged_at if sess else None,
+                "since": since,
+                "soc": soc,
+                "target": target,
+            }
+            hhmm = dt_util.as_local(dt_util.utc_from_timestamp(since)).strftime("%H:%M")
+            text = lambda: not_charging_text(lang, charger, name, hhmm, soc, target)
         elif event.kind == "started":
             sess = self.trackers[charger_id].current
             data |= {"charge_start": sess.charge_start if sess else None, "soc": soc}
@@ -461,6 +537,50 @@ class Hub:
         """The vehicle's most recent finished session (sessions are kept newest first)."""
         return next((s for s in self.store.sessions if s.vehicle_id == vehicle_id), None)
 
+    def plugged_on(self, vehicle_id: str) -> str | None:
+        """First plugged-in charger with this vehicle selected."""
+        for cid in self.chargers:
+            if self.vehicle_for(cid) == vehicle_id and self.live(cid)["state"] != "free":
+                return cid
+        return None
+
+    @property
+    def has_off_peak_source(self) -> bool:
+        return bool(self.options.get("off_peak_entity") or self._windows)
+
+    def readiness(self, vehicle_id: str) -> dict:
+        """Plug in tonight? and the estimated cost of charging to the target tonight."""
+        v = self.vehicles[vehicle_id]
+        soc = self._number(v.get("soc_entity"))
+        target = self.target_for(vehicle_id)
+        threshold = v.get("plug_threshold", DEFAULT_PLUG_THRESHOLD)
+        plugged_on = self.plugged_on(vehicle_id)
+        mine = [s for s in self.store.sessions if s.vehicle_id == vehicle_id]
+        capacity = v["capacity_kwh"]
+        eff, eff_source = efficiency(mine, capacity)
+        price, band, price_source = tonight_price(
+            self.store.sessions,
+            self._day_type(),
+            self.has_off_peak_source,
+            self.options.get("off_peak_price"),
+            self.options.get("peak_price"),
+        )
+        energy, cost = estimate_recharge(soc, target, capacity, eff, price)
+        return {
+            "soc": soc,
+            "target": target,
+            "threshold": threshold,
+            "to_plug": needs_plug(soc, threshold, plugged_on is not None),
+            "plugged_on": plugged_on,
+            "energy_kwh": energy,
+            "cost": cost,
+            "price_per_kwh": price,
+            "band": band,
+            "price_source": price_source,
+            "efficiency": eff,
+            "efficiency_source": eff_source,
+        }
+
     def target_source(self, vehicle_id: str | None) -> str:
         """ "vehicle" (the car stops by itself) or "home" (EVChargeData cuts the charge).
 
@@ -607,3 +727,39 @@ class ChargerEntity(Entity):
                 self.hass, SIGNAL_LIVE.format(self.charger_id), self.async_write_ha_state
             )
         )
+
+
+class VehicleEntity(Entity):
+    """Entity attached to a vehicle device; refreshed when its level, its target, any
+    charger or the stored sessions change."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, hub: Hub, vehicle_id: str, key: str, object_suffix: str) -> None:
+        self.hub = hub
+        self.vehicle_id = vehicle_id
+        name = hub.vehicles[vehicle_id]["name"]
+        self._attr_unique_id = f"{vehicle_id}_{key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, vehicle_id)}, name=name)
+        # French object ids, as for the charger entities.
+        self.entity_id = f"{self.platform_domain}.{slugify(name)}_{object_suffix}"
+
+    platform_domain: str
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        v = self.hub.vehicles[self.vehicle_id]
+        watched = [e for e in (v.get("soc_entity"), v.get("target_entity")) if e]
+        if watched:
+            self.async_on_remove(
+                async_track_state_change_event(self.hass, watched, self._on_change)
+            )
+        for signal in (SIGNAL_UPDATED, *(SIGNAL_LIVE.format(c) for c in self.hub.chargers)):
+            self.async_on_remove(
+                async_dispatcher_connect(self.hass, signal, self.async_write_ha_state)
+            )
+
+    @callback
+    def _on_change(self, event: Event) -> None:
+        self.async_write_ha_state()

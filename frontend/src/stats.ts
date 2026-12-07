@@ -332,4 +332,4 @@ function download(bytes: Uint8Array, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-customElements.define("charge-board-stats", ChargeBoardStats);
+if (!customElements.get("charge-board-stats")) customElements.define("charge-board-stats", ChargeBoardStats);
